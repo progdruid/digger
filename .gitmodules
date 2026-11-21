@@ -1,0 +1,3 @@
+[submodule "be-engine"]
+	path = be-engine
+	url = https://github.com/progdruid/be-engine
