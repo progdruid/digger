@@ -1,4 +1,4 @@
-// This file is a reused copy of be-engine/example-sakura/FreeCameraController.cpp
+// this file is a reused copy of be-engine/example-sakura/FreeCameraController.cpp
 
 #include "FreeCameraController.h"
 
@@ -35,7 +35,7 @@ auto FreeCameraController::Update(float deltaTime, BeInput* input) -> void {
     if (input->GetKey(GLFW_KEY_E)) _targetPosition += glm::vec3(0, 1, 0) * speed;
     if (input->GetKey(GLFW_KEY_Q)) _targetPosition -= glm::vec3(0, 1, 0) * speed;
 
-    // Gamepad movement
+    // gamepad movement
     if (input->IsGamepadConnected()) {
         const glm::vec2 leftStick = input->GetGamepadLeftStick();
         _targetPosition += _camera->GetFront() * (leftStick.y * speed);
@@ -55,7 +55,7 @@ auto FreeCameraController::Update(float deltaTime, BeInput* input) -> void {
     }
     input->SetMouseCapture(captureMouse);
 
-    // Gamepad camera look
+    // gamepad camera look
     if (input->IsGamepadConnected()) {
         const glm::vec2 rightStick = input->GetGamepadRightStick();
         _targetYaw   += rightStick.x * GamepadCameraSensitivity * deltaTime;
@@ -72,7 +72,7 @@ auto FreeCameraController::Update(float deltaTime, BeInput* input) -> void {
         MoveSpeed = glm::clamp(MoveSpeed, MinMoveSpeed, MaxMoveSpeed);
     }
 
-    // Framerate-independent exponential smoothing toward the targets.
+    // framerate-independent exponential smoothing toward the targets.
     const float posAlpha = 1.0f - std::exp(-PositionSmoothing * deltaTime);
     const float rotAlpha = 1.0f - std::exp(-RotationSmoothing * deltaTime);
     _camera->Position += (_targetPosition - _camera->Position) * posAlpha;

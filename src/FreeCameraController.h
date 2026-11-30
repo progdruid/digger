@@ -1,4 +1,4 @@
-// This file is a reused copy of be-engine/example-sakura/FreeCameraController.h
+// this file is a reused copy of be-engine/example-sakura/FreeCameraController.h
 
 #pragma once
 

@@ -68,6 +68,8 @@ auto DiggerScene::Tick(float deltaTime) -> void {
         std::uniform_real_distribution<float> randomZ(margin, worldSize.z - margin);
         _world->Dig({ randomX(random), randomY(random), randomZ(random) });
 
+        // rebuild the whole terrain mesh and point the render component at it.
+        // drops the old prop.
         _terrainProp = CreateTerrainProp(*_machine, _world->GetMeshData());
         ApplyTerrainFill();
         for (auto [entity, render] : _registry.view<RenderComponent>().each()) {
@@ -108,16 +110,20 @@ auto DiggerScene::DefineAssets() -> void {
 auto DiggerScene::DefineScene() -> void {
     _registry.clear();
 
+    // a solid block of 32x24x32 cells, 4x3x4 world units in size.
     constexpr DiggerWorldSettings settings {
         .Dimensions = { 32, 24, 32 },
         .CellWorldSize = 0.125f,
     };
     _world = std::make_unique<DiggerWorld>(settings);
 
+    // a solid block has no visible surface, so dig a starting cave at the centre.
+    // the camera and the lamp are placed inside it.
     _worldCenter = glm::vec3(settings.Dimensions) * settings.CellWorldSize * 0.5f;
     const glm::vec3 center = _worldCenter;
     _world->Dig(center);
-    
+
+    // turn the world's triangles into a renderable prop.
     _terrainProp.reset();
     const auto meshData = _world->GetMeshData();
     _terrainProp = CreateTerrainProp(*_machine, meshData);
@@ -126,26 +132,33 @@ auto DiggerScene::DefineScene() -> void {
     CreateEntity(_registry,
          NameComponent{ .Name = "terrain" },
          TransformComponent{},
-         RenderComponent{ .Prop = _terrainProp, .CastShadows = false }
+         RenderComponent{ .Prop = _terrainProp, .CastShadows = false/*true*/ }
     );
 
     CreateEntity(_registry,
          NameComponent{ .Name = "lamp" },
          TransformComponent{ .Position = center },
-         PointLightComponent{ .Radius = 3.0f, .Color = glm::vec3(1.0f, 0.89f, 0.72f), .Power = 2.0f }
+         PointLightComponent{ .Radius = 3.0f, .Color = glm::vec3(1.0f, 0.89f, 0.72f), .Power = 2.0f, .CastsShadows = false/*true*/, }
     );
 
+    // all lights and shadows are off currently
+    
     _camera->Position = center;
 }
 
 auto DiggerScene::DefinePasses() -> void {
     _machine->ClearPasses();
 
-    _machine->AddShadowPass();
-    _machine->AddGeometryPass();
-    _machine->AddLightingPass("Digger_HDR");
-    _machine->AddTonemapperPass("Digger_HDR", "Digger_Tonemapper");
-    _machine->AddBackbufferPass("Digger_Tonemapper");
+    // render shadow maps for the lights
+    _machine->AddShadowPass();                                            
+    // draw the scene's props into the g-buffer
+    _machine->AddGeometryPass();                                          
+    // light the g-buffer into an hdr image
+    _machine->AddLightingPass("Digger_HDR");                           
+    // tonemap the hdr down
+    _machine->AddTonemapperPass("Digger_HDR", "Digger_Tonemapper"); 
+    // render the resulting tonemapped image to the screen (backbuffer)
+    _machine->AddBackbufferPass("Digger_Tonemapper");                  
 
     _machine->InitialisePasses();
 }

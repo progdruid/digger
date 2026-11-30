@@ -26,7 +26,18 @@ auto DiggerWorld::Init() -> void {
 DiggerWorld::~DiggerWorld() {}
 
 
+// outline:
+//  1. move a copy of the brush to worldPos.
+//  2. for each non-air cell the brush overlaps:
+//     a. mark corners inside the brush as air (in NextIsRock).
+//     b. if all 8 corners are inside, the cell becomes air.
+//     c. otherwise, clip the brush faces to the cell, then split the brush faces and the
+//        cell's old triangles by each other's planes, so no fragment crosses another.
+//     d. keep old fragments outside the brush (surviving surface) and brush fragments
+//        inside rock (the new cavity walls).
+//  3. commit NextIsRock into IsRock for all corners.
 auto DiggerWorld::Dig(glm::vec3 worldPos) -> void {
+    // step 1.
     auto brush = _defaultBrush;
     brush.Bounds.Min += worldPos;
     brush.Bounds.Max += worldPos;
@@ -38,6 +49,7 @@ auto DiggerWorld::Dig(glm::vec3 worldPos) -> void {
         plane.Offset += glm::dot(plane.Normal, worldPos);
     }
     
+    // step 2. range of cells that are overlapped by the brush bounds.
     // everything is shifted by CellShift to handle the geometry that is on the edge of cells correctly.
     const glm::ivec3 lo = glm::clamp(
         glm::ivec3(glm::floor((brush.Bounds.Min + CellShift) / _settings.CellWorldSize)), 
@@ -57,6 +69,7 @@ auto DiggerWorld::Dig(glm::vec3 worldPos) -> void {
         auto& cell = GetCell(gridPos);
         if (cell.State == DiggerCellState::Air) { continue;}
         
+        // step 2a. test the cell's 8 corners against the brush.
         const auto min = glm::vec3(gridPos) * _settings.CellWorldSize - CellShift;
         const auto max = min + _settings.CellWorldSize;
         static constexpr std::array<glm::ivec3, 8> corners {{
@@ -74,12 +87,15 @@ auto DiggerWorld::Dig(glm::vec3 worldPos) -> void {
             }
         } 
         
+        // step 2b.
         if (isCellInside) {
             cell.Triangles.clear();
             cell.State = DiggerCellState::Air;
             continue;
         }
         
+        // step 2c. clip the brush faces to the cell box and keep the inside part of each.
+        // also prepare for later
         std::vector<std::vector<DiggerPolygon>> newLists;
         std::vector<DiggerPlane> newPlanes;
         std::vector<DiggerBounds> newBounds;
@@ -96,6 +112,7 @@ auto DiggerWorld::Dig(glm::vec3 worldPos) -> void {
             newLists.push_back({ res });
         }
 
+        // prepare the cell's old existing triangles the same way
         std::vector<std::vector<DiggerPolygon>> oldLists;
         std::vector<DiggerPlane> oldPlanes;
         std::vector<DiggerBounds> oldBounds;
@@ -107,7 +124,8 @@ auto DiggerWorld::Dig(glm::vec3 worldPos) -> void {
             oldLists.push_back({ polygon });
         }
 
-        
+        // split each other.
+        // pairs with non-overlapping bounds are skipped.
         for (size_t p = 0; p < newLists.size(); ++p)
         for (size_t t = 0; t < oldLists.size(); ++t) {
             if (!TestBoundsOverlap(newBounds[p], oldBounds[t])) {
@@ -117,13 +135,19 @@ auto DiggerWorld::Dig(glm::vec3 worldPos) -> void {
             oldLists[t] = SplitPolygons(oldLists[t], newPlanes[p]);
         }
 
+        // step 2d. fragments no longer cross each other, so testing a single point 
+        // (the centre) is enough to classify a whole fragment.
         std::vector<DiggerTriangle> triangles;
+        // old surface survives only outside the brush.
         for (const auto& list : oldLists)
         for (const auto& polygon : list) {
             if (!TestInsideBrush(brush, GetPolygonCenter(polygon))) {
                 FanTriangulate(triangles, polygon);
             }
         }
+        // brush fragments are kept only if they're inside the rock.
+        // raycast to the nearest corner and count how many triangle intersection
+        // count and corner state decides if its rock/air
         for (const auto& list : newLists)
         for (const auto& polygon : list) {
             const glm::vec3 center = GetPolygonCenter(polygon);
@@ -145,8 +169,9 @@ auto DiggerWorld::Dig(glm::vec3 worldPos) -> void {
         }
         cell.Triangles = std::move(triangles);
     }
-    
-    for (int x = 0; x < _settings.Dimensions.x + 1; ++x) 
+
+    // step 3. commit the new corner states.
+    for (int x = 0; x < _settings.Dimensions.x + 1; ++x)
     for (int y = 0; y < _settings.Dimensions.y + 1; ++y)
     for (int z = 0; z < _settings.Dimensions.z + 1; ++z) {
         glm::ivec3 gridPos(x, y, z);
@@ -336,6 +361,7 @@ auto DiggerWorld::MakeSphereBrush(float radius, uint32_t rings, uint32_t segment
         }
 
         glm::vec3 normal = cross / crossLength;
+        // planes must face outward, polygons inward.
         const bool facesOut = glm::dot(normal, a) > 0.f;
         if (!facesOut) {
             normal = -normal;
