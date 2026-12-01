@@ -16,7 +16,8 @@ struct BeProp;
 // controls:
 //   f     - toggle wireframe / solid rendering of the terrain
 //   c     - switch between the free camera and the orbit camera
-//   space - (hold) dig at random positions, for testing the digging algorithm
+//   enter - (hold) dig at random positions, for testing the digging algorithm
+//   r     - reset the scene
 //   esc   - leave the scene
 class DiggerScene : public BeStandardFullScene {
     hide

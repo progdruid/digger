@@ -1,5 +1,6 @@
 #include "DiggerScene.h"
 
+#include <cmath>
 #include <random>
 
 #include <include-glfw.h>
@@ -53,20 +54,27 @@ auto DiggerScene::Tick(float deltaTime) -> void {
     }
 
     if (_game->Input->GetKeyDown(GLFW_KEY_C)) {
-        _orbitCamera = !_orbitCamera;   
+        _orbitCamera = !_orbitCamera;
+    }
+
+    if (_game->Input->GetKeyDown(GLFW_KEY_R)) {
+        Reload(ReloadMask::Scene);
     }
 
     static float digCooldown = 0.f;
     if (digCooldown > 0.f) digCooldown -= deltaTime;
-    if (digCooldown <= 0.f && _game->Input->GetKey(GLFW_KEY_SPACE)) {
-        digCooldown = 0.01f;
+    if (digCooldown <= 0.f && _game->Input->GetKey(GLFW_KEY_ENTER)) {
+        digCooldown = 0.1f;
         static std::mt19937 random { 1337 };
-        constexpr float margin = 0.5f;
-        const glm::vec3 worldSize = _worldCenter * 2.f;
-        std::uniform_real_distribution<float> randomX(margin, worldSize.x - margin);
-        std::uniform_real_distribution<float> randomY(margin, worldSize.y - margin);
-        std::uniform_real_distribution<float> randomZ(margin, worldSize.z - margin);
-        _world->Dig({ randomX(random), randomY(random), randomZ(random) });
+        // random point inside a sphere around the origin.
+        constexpr float maxRadius = 1.5f;
+        std::uniform_real_distribution<float> unit(0.f, 1.f);
+        const float radius = maxRadius * std::cbrt(unit(random)); // cube root for uniform density
+        const float cosTheta = 2.f * unit(random) - 1.f;
+        const float sinTheta = std::sqrt(1.f - cosTheta * cosTheta);
+        const float phi = 2.f * glm::pi<float>() * unit(random);
+        const glm::vec3 direction { sinTheta * std::cos(phi), cosTheta, sinTheta * std::sin(phi) };
+        _world->Dig(_worldCenter + direction * radius);
 
         // rebuild the whole terrain mesh and point the render component at it.
         // drops the old prop.
