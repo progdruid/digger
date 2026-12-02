@@ -4,6 +4,12 @@ This is a mesh Boolean technique for real-time editable game terrain. CMP400 hon
 
 `be-engine` is my own engine, written before this project. The project code is in `src/`.
 
+`be-engine` is a git submodule, so it has to be synced before compiling:
+
+```bash
+git submodule update --init --recursive
+```
+
 ## Controls
 
 - Enter (hold) to dig, 
